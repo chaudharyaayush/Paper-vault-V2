@@ -1,76 +1,56 @@
-# PaperVault Frontend
+# PaperVault
 
-A complete React/Vite frontend redesign for PaperVault, based on the supplied visual references and preserving the existing academic archive flows.
+A React + Vite academic archive for browsing previous-year question papers by department, course, semester, and subject. Paper PDFs are stored in Supabase Storage; catalogue and paper metadata are read from Supabase.
 
-## Included
+## Local development
 
-- React + Vite
-- React Router
-- Tailwind CSS
-- Responsive desktop/mobile navigation
-- Editorial/brutalist visual system
-- Department → Course → Semester → Subject → Papers navigation
-- Search by subject name/code
-- Year filters
-- PDF preview modal
-- PDF download wiring ready for real storage URLs
-- Admin login UI
-- Admin upload workflow
-- Recent upload queue
-- Delete upload
-- LocalStorage prototype persistence
-- Netlify SPA redirect configuration
-- Accessible focus states
-- Reduced-motion support
-
-## Run
+1. Install Node.js 20 or newer.
+2. Copy `.env.example` to `.env.local`.
+3. Set the Supabase project URL and browser-safe publishable (or legacy anon) key.
+4. Install dependencies and start Vite:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-For a production build:
+## Production build
 
 ```bash
+npm ci
 npm run build
 npm run preview
 ```
 
-## Demo admin
+The build output is `dist/`. GitHub Actions runs the production build on pull requests and pushes to the maintained branches.
 
-Create `.env` from `.env.example` and set:
+## Deploy to Vercel
+
+- Import this GitHub repository into Vercel.
+- Framework preset: **Vite**.
+- Build command: `npm run build`.
+- Output directory: `dist`.
+- Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel project environment settings.
+- Redeploy after setting or changing environment variables.
+
+The included `vercel.json` rewrites app routes to `index.html`, so refreshing nested React Router routes does not return a 404.
+
+## Supabase configuration
+
+Required browser environment variables:
 
 ```env
-VITE_DEMO_ADMIN_PASSWORD=demo
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 ```
 
-This is intentionally temporary. It is not secure because Vite `VITE_*` variables are public in the browser.
+These values are delivered to the browser. **Never** put a Supabase service-role or secret key in a `VITE_*` variable or commit it to this repository.
 
-## Production roadmap
+The frontend expects the following catalogue tables: `departments`, `courses`, `semesters`, `subjects`, and `papers`. PDF objects use the Storage bucket named `papers`. The papers flow creates signed download URLs, so Storage policies must permit the intended read flow.
 
-1. Replace demo authentication with Supabase Auth.
-2. Move subjects/papers to PostgreSQL.
-3. Move PDFs to Supabase Storage.
-4. Add Row Level Security.
-5. Connect upload/delete actions to authenticated APIs.
-6. Add real paper URLs and PDF previews.
-7. Add analytics and request-missing-paper flow.
+## Administrator access
 
-
-## Production deployment (Vercel)
-
-This is a Vite single-page application. Configure the Vercel project with:
-- Framework preset: Vite
-- Build command: `npm run build`
-- Output directory: `dist`
-- Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`
-
-Set the production URL in Supabase Authentication → URL Configuration and add the deployed origin to the allowed redirect URLs. Never add a Supabase service-role/secret key to a `VITE_*` variable.
-
-## Administrator access (required before launch)
-
-The admin UI now accepts only a Supabase Auth user whose trusted `app_metadata.role` equals `admin`. Assign that claim from a trusted server-side/admin environment (never from the browser and never from user-editable metadata). Example using the Supabase Admin API from a secure server environment:
+The admin interface accepts only a Supabase Auth user whose trusted `app_metadata.role` is `admin`. Assign this claim using the Supabase Admin API from a trusted server or secure administrative environment, never from frontend code or user-editable metadata:
 
 ```js
 await supabase.auth.admin.updateUserById(userId, {
@@ -78,6 +58,12 @@ await supabase.auth.admin.updateUserById(userId, {
 });
 ```
 
-Do not expose the Admin API or service-role key in this frontend.
+The service-role key used for this operation must remain server-side.
 
-**Important:** The UI role check is not a database security boundary. Before production, enable and verify Row Level Security on all tables and Storage policies. Public users should have read-only access to the academic catalogue and published paper metadata. Only authenticated users with the trusted admin claim should be able to insert/update/delete paper records and upload/delete objects in the `papers` Storage bucket. Confirm the actual table names, columns, bucket configuration, and existing policies in the target Supabase project before applying SQL. Do not deploy admin upload functionality until these policies have been tested with both an ordinary user and the administrator account.
+**Production security gate:** client-side role checks are not a security boundary. Enable and verify Row Level Security on all relevant tables and policies on the `papers` Storage bucket. Public visitors should have only the intended catalogue and published-paper read access. Restrict paper insert/update/delete and file upload/delete to administrators with the trusted role claim. Confirm actual schema, bucket settings, and policies in the target Supabase project, then test with both an ordinary user and an administrator before enabling uploads in production.
+
+## Main flows
+
+- Browse departments → courses → semesters → subjects → papers.
+- Search/filter paper listings and open/download PDFs.
+- Admin sign-in, upload PDF metadata and file, and view recent uploads.
